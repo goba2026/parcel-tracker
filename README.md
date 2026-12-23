@@ -60,6 +60,21 @@ The progress bar shows *Label created → In transit → Out for delivery → De
 Problems (exception, returned to sender, ready for pickup) show as a coloured
 label, and the bar stays at the last step the app can tell.
 
+## Get the code
+
+Everything below starts with a copy of this project on your computer. Either:
+
+- **Without Git:** click the green **Code** button at the top of this GitHub page,
+  choose **Download ZIP**, and unzip it. Then open a terminal in the unzipped
+  folder (on a Mac: type `cd ` with a space, drag the folder into the Terminal
+  window, and press Enter).
+- **With Git:** run
+
+  ```
+  git clone https://github.com/goba2026/parcel-tracker.git
+  cd parcel-tracker
+  ```
+
 ## Putting it online (free)
 
 You do this once, from a computer. The app and the status service are **one
