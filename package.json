@@ -11,6 +11,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:demo": "vite build --mode demo --outDir dist-demo",
+    "dev:demo": "vite --mode demo",
     "build:all": "npm run build && npm --prefix worker run typecheck",
     "deploy": "npm run build && npm --prefix worker run deploy",
     "preview": "vite preview",

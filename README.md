@@ -2,6 +2,10 @@
 
 ![Parcel Tracker showing three sample packages](docs/screenshot.png)
 
+**[Try the demo](https://goba2026.github.io/parcel-tracker/)** in your browser. It uses made-up
+packages and invented delivery updates, so there is nothing to sign up for. To track real
+packages, [set up your own copy](#putting-it-online-free).
+
 A free, ad-free, personal package tracker that works like an app on your phone.
 
 Paste a tracking number from an email or text, optionally give it a nickname
@@ -193,6 +197,8 @@ npm run preview    # serves it; open the address it prints, then go offline
 | `npm run typecheck`                 | checks the app code for mistakes                         |
 | `npm run build`                     | creates the finished app in the `dist` folder            |
 | `npm run build:all`                 | builds the app and type-checks the Worker                |
+| `npm run dev:demo`                  | runs the demo (sample packages) on your computer         |
+| `npm run build:demo`                | creates the demo in the `dist-demo` folder               |
 | `npm run deploy`                    | builds, then deploys the Worker + app (needs Cloudflare) |
 | `npm --prefix worker test`          | runs the Worker's tests (no network, no real keys)       |
 | `npm --prefix worker run typecheck` | checks the Worker code for mistakes                      |
@@ -221,6 +227,8 @@ Vite + TypeScript (strict), no UI framework, Vitest.
   as-is; old rows without it still load.
 - `src/api/`: the Worker client (injected `fetch`, 60 s timeout, friendly errors) and Settings storage.
 - `src/ui/`: the screen.
+- `src/demo/`: the public demo: the same app with sample packages and a pretend status service.
+  `.github/workflows/demo.yml` publishes it to GitHub Pages on every change to `main`.
 - `worker/`: the Cloudflare Worker (`POST /track`, auth by `X-Passphrase`, DHL and
   Ship24 adapters, KV cache and quota guard). Its tests use a mocked `fetch` and a fake KV.
 - `public/_headers`: cache rules and a strict Content-Security-Policy for the hosted app.
