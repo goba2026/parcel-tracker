@@ -18,6 +18,7 @@ concurrency:
 
 jobs:
   demo:
+    if: github.repository_owner == 'goba2026' # other people's copies don't publish a demo
     runs-on: ubuntu-latest
     environment:
       name: github-pages
