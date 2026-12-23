@@ -1,0 +1,40 @@
+# One free Cloudflare Worker that does two jobs:
+#   1. serves the built app (the ../dist folder) as static files, and
+#   2. answers POST /track by asking DHL / Ship24 for the package status.
+#
+# Secrets are NOT stored in this file. Set them once with:
+#   npx wrangler secret put DHL_API_KEY
+#   npx wrangler secret put SHIP24_API_KEY
+#   npx wrangler secret put APP_PASSPHRASE
+# (for local testing, copy .dev.vars.example to .dev.vars and fill it in)
+
+name = "parcel-tracker"
+main = "src/index.ts"
+compatibility_date = "2025-10-01"
+
+[assets]
+directory = "../dist"
+binding = "ASSETS"
+# Only /track runs Worker code (this includes the browser's OPTIONS check).
+# Every other URL is served straight from the static files, for free.
+run_worker_first = ["/track"]
+
+# Cache and monthly quota counter. Create yours from the worker folder with:
+#   npx wrangler kv namespace create CACHE
+# then paste the id it prints here.
+[[kv_namespaces]]
+binding = "CACHE"
+id = "PASTE_YOUR_KV_NAMESPACE_ID_HERE"
+
+[vars]
+# Empty = only the same website that hosts the Worker may call /track (what you
+# want when the app is served by this Worker). If you host the app somewhere else,
+# set this to that exact address, e.g. "https://parcels.example.com" (no trailing
+# slash, never "*").
+ALLOWED_ORIGIN = ""
+# "search" = POST /public/v1/tracking/search (per-call plans, the free tier).
+# "track"  = POST /public/v1/trackers/track.
+SHIP24_ENDPOINT = "search"
+# Stop making live Ship24 calls after this many in a calendar month (UTC).
+# Ship24's free plan allows 100, so this leaves a safety margin.
+SHIP24_MONTHLY_LIMIT = "90"
