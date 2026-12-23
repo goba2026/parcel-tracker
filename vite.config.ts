@@ -1,13 +1,34 @@
+import { readFileSync } from 'node:fs';
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig({
+/** `vite --mode demo`: the same page, started from src/demo/main.ts with a "this is a demo" banner. */
+const demoPage: Plugin = {
+  name: 'demo-page',
+  transformIndexHtml: {
+    order: 'pre',
+    handler: (html) => {
+      const banner = readFileSync(new URL('./src/demo/banner.html', import.meta.url), 'utf8');
+      const page = html
+        .replace('<title>Parcel Tracker</title>', '<title>Parcel Tracker demo</title>')
+        .replace('<div id="app"></div>', `${banner}<div id="app"></div>`)
+        .replace('/src/main.ts', '/src/demo/main.ts');
+      if (!page.includes('/src/demo/main.ts') || !page.includes(banner)) throw new Error('index.html changed: update demoPage');
+      return page;
+    },
+  },
+};
+
+export default defineConfig(({ mode }) => ({
   // './' keeps every URL relative, so the build works at a domain root
   // (Cloudflare Pages) or under a subpath (e.g. GitHub Pages).
   base: './',
   plugins: process.env.VITEST
     ? []
-    : [
+    : mode === 'demo'
+      ? [demoPage] // no offline copy, so visitors always get the latest demo
+      : [
         VitePWA({
           registerType: 'autoUpdate',
           includeAssets: ['apple-touch-icon.png', 'icon-192.png', 'icon-512.png'],
@@ -40,4 +61,4 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
   },
-});
+}));
