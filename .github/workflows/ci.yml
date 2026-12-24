@@ -1,8 +1,19 @@
 name: CI
 
+# Pull requests run once per update. Pushes run only on main, because a push to a
+# branch with an open pull request would otherwise run everything twice.
+# To check a branch that has no pull request, or whose pull request has merge conflicts,
+# use Actions > CI > Run workflow and pick the branch.
 on:
-  push:
   pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# A newer push to a pull request stops the run it replaces. Runs on main always finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   app:
@@ -11,11 +22,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
+        id: node
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: package-lock.json
-      - run: npm ci
+      # Keeps the installed packages, so npm ci runs only when they change.
+      # To start over, delete the entry under Actions > Caches.
+      - uses: actions/cache@v6
+        id: packages
+        with:
+          path: node_modules
+          key: app-node_modules-${{ runner.os }}-${{ runner.arch }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('package.json', 'package-lock.json', '.npmrc') }}
+      - if: steps.packages.outputs.cache-hit != 'true'
+        run: npm ci
       - run: npm run typecheck
         background: true
       - run: npm test
@@ -30,12 +48,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
+        id: node
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: worker/package-lock.json
+      # Keeps the installed packages, so npm ci runs only when they change.
+      # To start over, delete the entry under Actions > Caches.
+      - uses: actions/cache@v6
+        id: packages
+        with:
+          path: worker/node_modules
+          key: worker-node_modules-${{ runner.os }}-${{ runner.arch }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('worker/package.json', 'worker/package-lock.json', 'worker/.npmrc') }}
       # The Worker's tests also import a few shared files from ../src, which need no install.
-      - run: npm --prefix worker ci
+      - if: steps.packages.outputs.cache-hit != 'true'
+        run: npm --prefix worker ci
       - run: npm --prefix worker run typecheck
       - run: npm --prefix worker test
       # Deliberately no `wrangler deploy` and no live courier calls here:
