@@ -17,8 +17,12 @@ jobs:
           cache-dependency-path: package-lock.json
       - run: npm ci
       - run: npm run typecheck
+        background: true
       - run: npm test
+        background: true
       - run: npm run build
+      # Waits for the background checks above, and fails if any of them failed.
+      - wait-all:
 
   worker:
     name: Worker (typecheck, test)
