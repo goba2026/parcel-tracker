@@ -1,8 +1,19 @@
 name: CI
 
+# Pull requests run once per update. Pushes run only on main, because a push to a
+# branch with an open pull request would otherwise run everything twice.
+# To check a branch that has no pull request, or whose pull request has merge conflicts,
+# use Actions > CI > Run workflow and pick the branch.
 on:
-  push:
   pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# A newer push to a pull request stops the run it replaces. Runs on main always finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   app:
