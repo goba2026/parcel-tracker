@@ -544,6 +544,7 @@ describe('cache', () => {
       expect(again.res.status).toBe(404);
       expect(again.text).toBe(first.text);
     }
+    expect((await call(post({ number: USPS }), env)).text).toBe(first.text); // Refresh all: not forced
     expect(m.calls).toHaveLength(1);
     expect(env.CACHE.store.get('ship24:calls:2026-12')).toBe('1');
     expect(env.CACHE.ttls.get(keyOf())).toBe(TTL_NO_DATA);
