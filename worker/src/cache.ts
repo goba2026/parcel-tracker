@@ -18,7 +18,14 @@ export function ttlFor(r: TrackResponse): number {
   return TTL_NORMAL;
 }
 
-export async function readCache(kv: KVLike, key: string): Promise<TrackResponse | null> {
+/** A definite "no" from Ship24 for one number. Kept briefly so a repeat tap doesn't spend another check. */
+export type CachedRefusal = { refusal: { status: number; code: string; message: string }; cachedAt: string };
+// Not 'number_rejected': Ship24 also answers 400/422 for key and plan problems, which the owner can fix.
+const REMEMBERED = new Set(['not_found']);
+
+export const isRefusal = (v: TrackResponse | CachedRefusal): v is CachedRefusal => 'refusal' in v;
+
+export async function readCache(kv: KVLike, key: string): Promise<TrackResponse | CachedRefusal | null> {
   let raw: string | null;
   try {
     raw = await kv.get(key);
@@ -27,8 +34,11 @@ export async function readCache(kv: KVLike, key: string): Promise<TrackResponse 
   }
   if (!raw) return null;
   try {
-    const v = JSON.parse(raw) as TrackResponse;
-    return v && typeof v === 'object' && typeof v.cachedAt === 'string' && Array.isArray(v.events) ? v : null;
+    const v = JSON.parse(raw);
+    if (!v || typeof v !== 'object' || typeof v.cachedAt !== 'string') return null;
+    const r = v.refusal;
+    if (r && typeof r.status === 'number' && REMEMBERED.has(r.code) && typeof r.message === 'string') return v as CachedRefusal;
+    return Array.isArray(v.events) ? (v as TrackResponse) : null;
   } catch {
     return null;
   }
@@ -45,6 +55,20 @@ export async function writeCache(kv: KVLike, key: string, r: TrackResponse): Pro
     /* best effort */
   }
   return stored;
+}
+
+/** Remember a refusal about the number itself. Timeouts, 5xx, key and rate-limit errors are never kept. */
+export async function writeRefusal(kv: KVLike, key: string, e: unknown, now: Date): Promise<void> {
+  if (!(e instanceof HttpError) || !REMEMBERED.has(e.code)) return;
+  const stored: CachedRefusal = {
+    refusal: { status: e.status, code: e.code, message: e.message },
+    cachedAt: now.toISOString(),
+  };
+  try {
+    await kv.put(key, JSON.stringify(stored), { expirationTtl: TTL_NO_DATA });
+  } catch {
+    /* best effort */
+  }
 }
 
 export function quotaKey(now: Date): string {

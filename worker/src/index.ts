@@ -1,6 +1,6 @@
 import { detectCarriers, normalizeNumber } from '../../src/carriers/detect';
 import type { ApiErrorBody, TrackResponse } from '../../src/status/types';
-import { FORCE_MIN_AGE_MS, cacheKey, readCache, takeShip24Call, writeCache } from './cache';
+import { FORCE_MIN_AGE_MS, cacheKey, isRefusal, readCache, takeShip24Call, writeCache, writeRefusal } from './cache';
 import { CARRIERS } from '../../src/carriers/registry';
 import { withCarrier } from './common';
 import { fetchDhl } from './dhl';
@@ -150,9 +150,10 @@ async function handleTrack(request: Request, env: Env, now: Date): Promise<Track
 
   const cached = await readCache(env.CACHE, key);
   if (cached) {
-    const age = now.getTime() - new Date(cached.cachedAt ?? cached.fetchedAt).getTime();
+    const age = now.getTime() - new Date(cached.cachedAt ?? (cached as TrackResponse).fetchedAt).getTime();
     const stale = age >= FORCE_MIN_AGE_MS;
     if (!(req.force && stale)) {
+      if (isRefusal(cached)) throw new HttpError(cached.refusal.status, cached.refusal.code, cached.refusal.message);
       // The cache is carrier-independent: derive the carrier and its action links now.
       return { ...withCarrier(cached, carrier), cached: true, ...(req.force ? { refreshTooSoon: true } : {}) };
     }
@@ -164,7 +165,13 @@ async function handleTrack(request: Request, env: Env, now: Date): Promise<Track
   } else {
     if (!env.SHIP24_API_KEY) throw new HttpError(500, 'misconfigured', 'The server is not set up correctly.');
     await takeShip24Call(env, now); // counted before the call: a timed-out call may still be billed
-    live = await fetchShip24(req.number, carrier, env, now);
+    try {
+      live = await fetchShip24(req.number, carrier, env, now);
+    } catch (e) {
+      // Never replace a good remembered answer with a refusal.
+      if (!cached || isRefusal(cached)) await writeRefusal(env.CACHE, key, e, now);
+      throw e;
+    }
   }
   await writeCache(env.CACHE, key, live);
   return withCarrier(live, carrier);

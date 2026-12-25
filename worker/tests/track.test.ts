@@ -522,15 +522,49 @@ describe('cache', () => {
     expect(JSON.parse(env.CACHE.store.get(keyOf())!).cachedAt).toBe(later.toISOString());
   });
 
-  it('never caches error responses', async () => {
+  it('never caches key, plan, rate-limit, server or rejected-request errors, nor any DHL error', async () => {
     const env = makeEnv();
-    for (const status of [401, 404, 429, 500]) {
+    for (const status of [400, 401, 403, 422, 429, 500]) {
       upstreamShip24({}, status);
       await call(post({ number: USPS }), env);
     }
-    mockFetch(() => jsonResponse(dhlInTransit, 401));
-    await call(post({ number: DHL_NUMBER }), env);
+    for (const status of [401, 404]) {
+      mockFetch(() => jsonResponse(dhlInTransit, status));
+      await call(post({ number: DHL_NUMBER }), env);
+    }
     expect([...env.CACHE.store.keys()].filter((k) => k.startsWith('v1:'))).toEqual([]);
+  });
+
+  it('remembers a Ship24 "not found" for 15 minutes; Retry asks again after 10', async () => {
+    const m = upstreamShip24({}, 404);
+    const env = makeEnv();
+    const first = await call(post({ number: USPS }), env);
+    for (let i = 0; i < 4; i++) {
+      const again = await call(post({ number: USPS, force: true }), env);
+      expect(again.res.status).toBe(404);
+      expect(again.text).toBe(first.text);
+    }
+    expect((await call(post({ number: USPS }), env)).text).toBe(first.text); // Refresh all: not forced
+    expect(m.calls).toHaveLength(1);
+    expect(env.CACHE.store.get('ship24:calls:2026-12')).toBe('1');
+    expect(env.CACHE.ttls.get(keyOf())).toBe(TTL_NO_DATA);
+    vi.setSystemTime(new Date(NOW.getTime() + 10 * 60_000));
+    upstreamShip24();
+    const known = await call(post({ number: USPS, force: true }), env);
+    expect(known.res.status).toBe(200);
+    expect((await call(post({ number: USPS }), env)).body.cached).toBe(true);
+  });
+
+  it('a "not found" never replaces a good remembered answer', async () => {
+    upstreamShip24(ship24Delivered);
+    const env = makeEnv();
+    await call(post({ number: USPS }), env);
+    const before = env.CACHE.store.get(keyOf());
+    vi.setSystemTime(new Date(NOW.getTime() + 11 * 60_000));
+    upstreamShip24({}, 404);
+    expect((await call(post({ number: USPS, force: true }), env)).res.status).toBe(404);
+    expect(env.CACHE.store.get(keyOf())).toBe(before);
+    expect((await call(post({ number: USPS }), env)).body.status).toBe('delivered');
   });
 
   it('survives a broken or corrupt cache entry and a failing KV', async () => {
