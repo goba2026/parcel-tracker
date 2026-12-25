@@ -153,7 +153,7 @@ slash at the end), and enter the Worker's address in Settings on your phone.
   breaking your lookup). It counts the calendar month in UTC, which may not match
   Ship24's own billing period. **The Ship24 dashboard is the source of truth.**
 - **Results are remembered (in Cloudflare KV) for 2 hours** (15 minutes when the courier has no data
-  yet, 7 days once delivered), so tapping Refresh repeatedly costs nothing.
+  yet or doesn't know the number yet, 7 days once delivered), so tapping Refresh repeatedly costs nothing.
   Refresh within 10 minutes of the last check just shows what's already known.
 - Cloudflare's free plan allows 100,000 Worker requests a day, far more than you will use.
 
